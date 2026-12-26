@@ -1,0 +1,50 @@
+# FiveM server artifact binaries
+/Artifact/
+
+# Build outputs (Debug -> dev/, Release -> build/)
+/dev/
+/build/
+
+# Centralized MSBuild intermediate output
+/src/.obj/
+
+# .NET build artifacts
+bin/
+obj/
+*.dll
+*.exe
+*.pdb
+*.cache
+*.deps.json
+*.runtimeconfig.json
+project.assets.json
+project.nuget.cache
+*.nuget.props
+*.nuget.targets
+*.nuget.dgspec.json
+
+# FiveM runtime & local data
+cache/
+logs/
+txData/
+*.log
+server.local.cfg
+*.local.cfg
+.env
+.env.*
+
+# IDEs & editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+*.DotSettings.user
+*.swp
+*~
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

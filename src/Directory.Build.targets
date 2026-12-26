@@ -1,0 +1,32 @@
+<Project>
+  <!-- Automatically ensure dev/ or build/ server root files & resource manifest exist on build -->
+  <Target Name="SyncFiveMResourceManifest"
+          AfterTargets="Build"
+          Condition="'$(IsResourceProject)' == 'true' AND ('$(CfxSide)' == 'server' OR '$(CopyResourceManifest)' == 'true')">
+    <MakeDir Directories="$(ResourceOutDir)" />
+    <Copy SourceFiles="$(ResourceRootDir)\fxmanifest.lua"
+          DestinationFiles="$(ResourceOutDir)fxmanifest.lua"
+          SkipUnchangedFiles="true"
+          Retries="10"
+          RetryDelayMilliseconds="150"
+          Condition="Exists('$(ResourceRootDir)\fxmanifest.lua')" />
+  </Target>
+
+  <Target Name="SyncFiveMServerRoot"
+          AfterTargets="Build"
+          Condition="'$(CfxSide)' == 'server'">
+    <MakeDir Directories="$(TargetRoot);$(TargetRoot)resources" />
+    <Copy SourceFiles="$(SrcRoot)server\server.cfg"
+          DestinationFiles="$(TargetRoot)server.cfg"
+          SkipUnchangedFiles="true"
+          Retries="10"
+          RetryDelayMilliseconds="150"
+          Condition="Exists('$(SrcRoot)server\server.cfg')" />
+    <Copy SourceFiles="$(SrcRoot)server\start.bat"
+          DestinationFiles="$(TargetRoot)start.bat"
+          SkipUnchangedFiles="true"
+          Retries="10"
+          RetryDelayMilliseconds="150"
+          Condition="Exists('$(SrcRoot)server\start.bat')" />
+  </Target>
+</Project>

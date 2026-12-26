@@ -1,0 +1,48 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+
+    <!-- FiveM Enhanced CoreCLR / CasCore requirements -->
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+
+    <!-- Keep intermediate obj/ centralized under src/.obj so resource folders stay clean -->
+    <SrcRoot>$(MSBuildThisFileDirectory)</SrcRoot>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</RepoRoot>
+    <BaseIntermediateOutputPath>$(SrcRoot).obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+
+    <!-- Default target folder: Debug -> ../dev/, Release -> ../build/ -->
+    <OutRootName Condition="'$(OutRootName)' == '' AND '$(Configuration)' == 'Release'">build</OutRootName>
+    <OutRootName Condition="'$(OutRootName)' == ''">dev</OutRootName>
+    <TargetRoot>$(RepoRoot)$(OutRootName)\</TargetRoot>
+
+    <!-- Auto-detect FiveM resource root via nearest fxmanifest.lua above the project -->
+    <ResourcesRoot>$(SrcRoot)resources</ResourcesRoot>
+    <ResourceRootDir>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'fxmanifest.lua'))</ResourceRootDir>
+    <IsResourceProject Condition="'$(ResourceRootDir)' != ''">true</IsResourceProject>
+    <IsResourceProject Condition="'$(ResourceRootDir)' == ''">false</IsResourceProject>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(IsResourceProject)' == 'true'">
+    <ResourceRelPath>$([MSBuild]::MakeRelative('$(ResourcesRoot)', '$(ResourceRootDir)'))</ResourceRelPath>
+    <ResourceOutDir>$(TargetRoot)resources\$(ResourceRelPath)\</ResourceOutDir>
+
+    <!-- Infer server vs client vs shared library from project name unless CfxSide is explicitly set -->
+    <CfxSide Condition="'$(CfxSide)' == '' AND $(MSBuildProjectName.EndsWith('.Server'))">server</CfxSide>
+    <CfxSide Condition="'$(CfxSide)' == '' AND $(MSBuildProjectName.EndsWith('.Client'))">client</CfxSide>
+    <CfxSide Condition="'$(CfxSide)' == ''">lib</CfxSide>
+
+    <OutputPath Condition="'$(CfxSide)' == 'server' OR '$(CfxSide)' == 'client'">$(ResourceOutDir)$(CfxSide)\</OutputPath>
+    <OutputPath Condition="'$(CfxSide)' == 'lib'">$(SrcRoot).obj\libs\$(Configuration)\$(MSBuildProjectName)\</OutputPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(IsResourceProject)' != 'true'">
+    <CfxSide>lib</CfxSide>
+    <OutputPath>$(SrcRoot).obj\libs\$(Configuration)\$(MSBuildProjectName)\</OutputPath>
+  </PropertyGroup>
+</Project>
