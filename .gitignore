@@ -1,6 +1,11 @@
 # FiveM server artifact binaries
 /Artifact/
 
+# Encrypted local credentials & secrets (never commit)
+/.secrets/
+*.enc
+*.secret
+
 # Build outputs (Debug -> dev/, Release -> build/)
 /dev/
 /build/

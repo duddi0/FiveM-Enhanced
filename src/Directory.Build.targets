@@ -21,7 +21,7 @@
           SkipUnchangedFiles="true"
           Retries="10"
           RetryDelayMilliseconds="150"
-          Condition="Exists('$(SrcRoot)server\server.cfg')" />
+          Condition="!Exists('$(TargetRoot)server.cfg') AND Exists('$(SrcRoot)server\server.cfg')" />
     <Copy SourceFiles="$(SrcRoot)server\start.bat"
           DestinationFiles="$(TargetRoot)start.bat"
           SkipUnchangedFiles="true"

@@ -1,7 +1,14 @@
 @echo off
 setlocal
 set "SRC_DIR=%~dp0"
-set "BUILD_DIR=%~dp0..\build"
+set "SRC_NO_SLASH=%SRC_DIR:~0,-1%"
+
+if /i NOT "%~1"=="dev" goto :release_build
+call "%SRC_DIR%dev.bat" --no-run
+exit /b %ERRORLEVEL%
+
+:release_build
+set "BUILD_DIR=%SRC_NO_SLASH%\..\build"
 
 if exist "%BUILD_DIR%\resources" (
     echo [build] Cleaning previous build resources...
@@ -16,14 +23,17 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [build] Syncing server config and launcher...
-copy /y "%SRC_DIR%server\server.cfg" "%BUILD_DIR%\server.cfg" >nul
-copy /y "%SRC_DIR%server\start.bat" "%BUILD_DIR%\start.bat" >nul
-
 echo [build] Syncing static resource files and non-C# resources...
 robocopy "%SRC_DIR%resources" "%BUILD_DIR%\resources" /S /NFL /NDL /NJH /NJS /NC /NS /XD bin obj .obj .vs /XF *.cs *.csproj *.csproj.user >nul
 if errorlevel 8 (
     echo [build] Resource sync failed with robocopy exit code %ERRORLEVEL%.
+    exit /b 1
+)
+
+echo [build] Syncing server config, launcher, and encrypted CFX key...
+powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%SRC_DIR%scripts\sync-server.ps1" -SrcDir "%SRC_NO_SLASH%" -TargetDir "%BUILD_DIR%"
+if errorlevel 1 (
+    echo [build] Failed to sync server configuration.
     exit /b 1
 )
 
