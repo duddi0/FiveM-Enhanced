@@ -29,6 +29,9 @@ public sealed partial class ClientMain
                 Native.FreezeEntityPosition(ped,_frozen || _fly || _draft!=null);
                 ShowToast("Staff",_frozen ? "Movement frozen" : "Movement restored");
                 break;
+            case "tpm":
+                _ = TeleportToWaypoint();
+                break;
             case "tp":
             case "bring":
                 var xyz=JsonSerializer.Deserialize<float[]>(data)!;
@@ -105,9 +108,20 @@ public sealed partial class ClientMain
     private void Cleanup(string name)
     {
         if(name!=Native.GetCurrentResourceName()) return;
+        Native.SetNuiFocus(false,false);
         Native.MumbleSetVoiceTarget(0);
         Native.MumbleClearVoiceTarget(2);
+        Native.MumbleClearVoiceTarget(3);
+        ReleaseBelt();
+        if (_minimap != 0 && Native.HasScaleformMovieLoaded(_minimap))
+        {
+            Native.BeginScaleformMovieMethod(_minimap, "SETUP_HEALTH_ARMOUR");
+            Native.ScaleformMovieMethodAddParamInt(0);
+            Native.EndScaleformMovieMethod();
+        }
+        _minimapReady = false;
         if (_host != 0) Native.DeletePed(_host);
+        if (_findingGround) Native.ClearFocus();
         _frozen=false;
         if (_fly) Fly(false);
         if (_watch!=0) StopWatching();
@@ -115,5 +129,7 @@ public sealed partial class ClientMain
         Native.FreezeEntityPosition(Native.PlayerPedId(),false);
     }
 }
+
+
 
 

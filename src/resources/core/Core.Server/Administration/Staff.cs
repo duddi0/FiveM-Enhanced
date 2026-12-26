@@ -11,7 +11,7 @@ public sealed partial class Accounts
     internal static bool RoleAllows(string? role, string action) => action switch
     {
         "players" or "kick" or "warn" or "freeze" or "spectate" => role is "admin" or "mod",
-        "ban" or "unban" or "say" or "tp" or "bring" or "heal" or "revive" or "noclip" => role == "admin",
+        "ban" or "unban" or "say" or "tpm" or "tp" or "bring" or "heal" or "revive" or "noclip" => role == "admin",
         _ => false
     };
 
@@ -21,6 +21,9 @@ public sealed partial class Accounts
 
     private static bool Protected(Sessions.Entry entry) => entry.Account?.Role == "admin" ||
         Native.IsPlayerAceAllowed(entry.Handle!.Value.ToString(),"core.admin.protected");
+
+    [OnCommand("tpm")]
+    private void Tpm([FromSource] Player? p) => Tool(p,"tpm","tpm");
 
     [OnCommand("tp")]
     private void Tp([FromSource] Player? p,[FromRawCommand] string raw) => Tool(p,"tp",raw);
@@ -52,11 +55,18 @@ public sealed partial class Accounts
         try
         {
             if (p != null && (action=="setrole" || !Allowed(p,action))) { Reply("Permission denied."); return; }
-            if (actor == null && action is "tp" or "bring" or "noclip" or "spectate")
+            if (actor == null && action is "tpm" or "tp" or "bring" or "noclip" or "spectate")
             { Reply("This command requires an in-game player."); return; }
             var parts=raw.Split(' ',3,StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
             var detail=parts.Length==3 ? parts[2] : "";
-            var self = action=="noclip" || (parts.Length==1 && action is "heal" or "revive" or "spectate");
+            if (action=="tpm")
+            {
+                if (actor==null || actor.Home!=0 || Location(actor)==null)
+                { Reply("Return to the normal world and exit staff modes first."); return; }
+                if (actor.NextWaypoint>Environment.TickCount64) { Reply("Wait a moment before teleporting again."); return; }
+                actor.NextWaypoint=Environment.TickCount64+3000;
+            }
+            var self = (action is "noclip" or "tpm") || (parts.Length==1 && action is "heal" or "revive" or "spectate");
             var target=self ? actor : parts.Length>1 && int.TryParse(parts[1],out var key) ? Active.Find(key) : null;
             if (target == null || (action=="warn" && detail.Length is < 1 or > 255) ||
                 (action=="setrole" && detail is not ("mod" or "admin" or "user")))
@@ -97,7 +107,7 @@ public sealed partial class Accounts
             if (action=="noclip") payload=(target.Flying=!target.Flying) ? "1" : "0";
             if (action=="spectate") actor!.Watching=payload!="0";
             API.EmitClient(recipient,"core:staff",action,payload);
-            Reply($"{action} sent to ID {recipient}.");
+            if(action!="tpm") Reply($"{action} sent to ID {recipient}.");
         }
         catch(Exception ex) { API.Log.Error($"[core] Staff command failed ({ex.GetType().Name})."); }
     }
@@ -108,3 +118,4 @@ public sealed partial class Accounts
         if (p!=null && Active.Find(p.Handle) is {} entry) entry.Watching=false;
     }
 }
+

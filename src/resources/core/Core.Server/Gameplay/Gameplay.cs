@@ -12,6 +12,8 @@ internal sealed partial class Profile
 internal sealed class Refused(string message) : Exception(message);
 internal sealed partial class Gameplay(string connection)
 {
+    internal static event Action<long, Profile>? Committed;
+
     internal static void Require(bool ok, string message)
     {
         if (!ok) throw new Refused(message);
@@ -102,6 +104,8 @@ internal sealed partial class Gameplay(string connection)
             Require(await consume.ExecuteNonQueryAsync() == 1, "Status loading. Retry shortly.");
         }
         await tx.CommitAsync();
+        foreach (var (key, profile) in profiles)
+            Committed?.Invoke(key, profile);
         return profiles[id];
     }
 
@@ -139,6 +143,7 @@ internal sealed partial class Gameplay(string connection)
         return lines.ToArray();
     }
 }
+
 
 
 

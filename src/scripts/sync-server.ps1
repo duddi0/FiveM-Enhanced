@@ -111,6 +111,20 @@ if (Test-Path $srcCfg) {
             $cfgText = $cfgText.TrimEnd() + "`r`nsv_devMode true`r`n"
         }
 
+        if ($cfgText -match '(?m)^\s*#?\s*sv_master1\b.*$') {
+            $cfgText = [regex]::Replace($cfgText, '(?m)^\s*#?\s*sv_master1\b.*$', 'sv_master1 ""')
+        }
+        elseif ($cfgText -match '(?m)^\s*sv_devMode\b.*$') {
+            $cfgText = [regex]::Replace(
+                $cfgText,
+                '(?m)^(\s*sv_devMode\b.*)$',
+                { param($m) $m.Groups[1].Value.TrimEnd("`r") + "`r`nsv_master1 `"`"" }
+            )
+        }
+        else {
+            $cfgText = $cfgText.TrimEnd() + "`r`nsv_master1 `"`"`r`n"
+        }
+
         $cfgText = "set rp_dev_reload 1`r`nadd_ace resource.core command.restart allow`r`n" + $cfgText
     }
 

@@ -1,5 +1,6 @@
 #if ACCOUNT_TESTS
 using MySqlConnector;
+using Core.Shared;
 
 namespace Core.Server;
 
@@ -118,8 +119,11 @@ internal static class AccountTests
             Assert(Convert.ToInt64(await Sql($"SELECT COUNT(*) FROM admin_actions WHERE target={account}"))==3,"audit log");
             Assert(await Accounts.Moderate(runtime,null,"setrole",saved.Id,"admin") && (await store.Read(license)).Role=="admin","persistent admin role");
             Assert(await Accounts.Moderate(runtime,null,"setrole",saved.Id,"user") && (await store.Read(license)).Role=="user","role revocation");
-            foreach (var action in new[]{"warn","freeze","tp","bring","heal","revive","spectate","noclip"})
+            foreach (var action in new[]{"warn","freeze","tp","tpm","bring","heal","revive","spectate","noclip"})
                 Assert(Accounts.RoleAllows("admin",action) && await Accounts.Moderate(runtime,null,action,saved.Id,"fixture"), action+" permission and audit");
+            Assert(!Accounts.RoleAllows("mod","tpm") && !Accounts.RoleAllows("user","tpm"),"waypoint restricted to admins");
+            Assert(Core.Shared.CharacterData.DryGround(35,null) && Core.Shared.CharacterData.DryGround(12,0)
+                && !Core.Shared.CharacterData.DryGround(-3,0) && !Core.Shared.CharacterData.DryGround(float.NaN,null),"waypoint land and water checks");
             var place=Core.Shared.Place.All[0];
             var task=new Core.Shared.TimedAction();
             Assert(!task.Start(place,default,0),"out of zone denied");
@@ -134,6 +138,21 @@ internal static class AccountTests
             Assert(await Needs.Change(runtime,saved.Id,-200,-200)==new Needs(0,0),"needs bounded");
             Assert(await Needs.Change(runtime,saved.Id,35,45)==new Needs(35,45),"meal persisted");
             var game=new Gameplay(runtime);
+            Assert(HudMetrics.Speed(25)==90 && HudMetrics.Speed(0)==0,"HUD speed conversion");
+            Assert(HudMetrics.Altitude(0.8f,0)==null && HudMetrics.Altitude(4.2f,0)==4
+                && HudMetrics.Altitude(0.8f,15)==1 && HudMetrics.Altitude(0.8f,16)==1
+                && HudMetrics.Altitude(float.NaN,15)==null,"HUD altitude visibility");
+            Assert(HudMetrics.Percent(float.NaN)==0 && HudMetrics.Percent(120)==100,"HUD clamping");
+            Assert(HudMetrics.Stamina(0)==100 && HudMetrics.Stamina(65)==35 && HudMetrics.Stamina(100)==0,"stamina inversion");
+            Assert(HudMetrics.Parachute(false,-1,-1,false)=="None" && HudMetrics.Parachute(false,0,-1,true)=="Ready"
+                && HudMetrics.Parachute(true,0,-1,true)=="Freefall" && HudMetrics.Parachute(false,2,-1,true)=="Open"
+                && HudMetrics.Parachute(false,3,0,true)=="Landing","parachute state mapping");
+            Assert(HudMetrics.Stress(95,20,false,0,1)==100 && HudMetrics.Stress(0,0,false,0,1)==0,"stress bounds");
+            Assert(HudMetrics.Harness(100,100,true)==85 && HudMetrics.Harness(100,100,false)==100,"belt wear");
+            Assert(HudMetrics.HasBelt(0) && !HudMetrics.HasBelt(8) && !HudMetrics.HasBelt(13),"belt availability");
+            Assert(HudMetrics.ValidChannel(0) && HudMetrics.ValidChannel(99) && !HudMetrics.ValidChannel(100),"radio limits");
+            var notifications = new System.Collections.Concurrent.ConcurrentDictionary<long, long>();
+            Gameplay.Committed += (key, profile) => notifications[key]=profile.Bank;
             var wallet=await game.Money(saved.Id,Guid.NewGuid(),"deposit",1000,0);
             Assert(wallet.Cash==4000 && wallet.Bank==26000,"deposit in cents");
             async Task<bool> Accepted(Func<Task<Profile>> change)
@@ -152,6 +171,7 @@ internal static class AccountTests
             {
                 var sent=await Task.WhenAll(Enumerable.Range(0,3).Select(_=>Accepted(()=>game.Money(saved.Id,Guid.NewGuid(),"transfer",11000,peer))));
                 Assert(sent.Count(x=>x)==2 && (await game.Read(peer)).Bank==47000 && (await game.Read(saved.Id)).Bank==3000,"concurrent transfers conserve funds");
+                Assert(notifications[saved.Id]==3000 && notifications[peer]==47000,"wallet notifications to both players");
                 Assert((await game.History(saved.Id)).Length==4,"ledger matches committed transactions");
                 var watch=System.Diagnostics.Stopwatch.StartNew();
                 var batch=Enumerable.Range(0,32).Select(i=>i%2==0
@@ -280,6 +300,9 @@ internal static class AccountTests
     }
 }
 #endif
+
+
+
 
 
 

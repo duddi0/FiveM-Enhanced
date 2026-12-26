@@ -8,19 +8,23 @@ namespace Core.Client;
 public sealed partial class ClientMain
 {
     private bool _menu;
+    private string _menuTicket = "";
+    private int _lastMenuSignal;
     private string[] _slots = [];
 
     [OnNetEvent("rp:bar")]
     private void Slots(string data)
     {
         _slots = JsonSerializer.Deserialize<string[]>(data) ?? [];
-        SendNui("world:bar", _slots);
+        if (_character != null && !_isSpawning) SendNui("world:bar", _slots);
     }
 
 
     [OnNetEvent("rp:call")]
     private void PhoneCall(int other)
     {
+        StopRadio();
+        _phoneActive = other != 0;
         Native.MumbleClearVoiceTarget(2);
         if (other != 0) Native.MumbleAddVoiceTargetPlayerByServerId(2, other);
         Native.MumbleSetVoiceTarget(other == 0 ? 0 : 2);
@@ -41,6 +45,8 @@ public sealed partial class ClientMain
     {
         CloseMenu("");
         CloseLook(false);
+        _stress = 0;
+        _lastPed = 0;
         _ = SpawnPlayerAsync(298.3f, -584.6f, 43.3f, 70);
     }
 
@@ -54,7 +60,12 @@ public sealed partial class ClientMain
     private void Repair(int net)
     {
         var car = Native.GetVehiclePedIsIn(Native.PlayerPedId(), false);
-        if (car != 0 && Native.NetworkGetNetworkIdFromEntity(car) == net) Native.SetVehicleFixed(car);
+        if (car != 0 && Native.NetworkGetNetworkIdFromEntity(car) == net)
+        {
+            Native.SetVehicleFixed(car);
+            _harness[car] = 100;
+            _body = Native.GetVehicleBodyHealth(car);
+        }
     }
 
     [OnNetEvent("rp:fuel")]
@@ -70,11 +81,39 @@ public sealed partial class ClientMain
     [OnNetEvent("rp:menu")]
     private void Menu(string data)
     {
+        var payload = JsonSerializer.Deserialize<JsonElement>(data);
+        var replyTo = payload.GetProperty("replyTo").GetString();
+        if (!string.IsNullOrEmpty(replyTo) && (!_menu || replyTo != _menuTicket)) return;
+        if (!_menu)
+        {
+            if (!Available()) return;
+            _menu = true;
+            Native.SetNuiFocus(true, true);
+        }
+        _menuTicket = payload.GetProperty("ticket").GetString() ?? "";
+        _lastMenuSignal = Native.GetGameTimer();
+        SendNui("rp:menu", payload);
+    }
 
-        if (!_menu && !Available()) return;
-        _menu = true;
-        Native.SetNuiFocus(true, true);
-        SendNui("rp:menu", JsonSerializer.Deserialize<JsonElement>(data));
+    [OnNuiCallback("rp:alive")]
+    private void MenuAlive(object? data, NuiCallback cb)
+    {
+        if (_menu) _lastMenuSignal = Native.GetGameTimer();
+        cb(new { ok = _menu });
+    }
+
+    // Recover game controls even if the NUI crashes or loses its close callback.
+    private void CheckMenuFocus()
+    {
+        if (_menu && Native.GetGameTimer() - _lastMenuSignal > 8000) DismissMenu();
+    }
+
+    [OnCommand("closeui")]
+    private void DismissMenu()
+    {
+        if (!_menu) return;
+        CloseMenu("");
+        API.EmitServer("rp:dismiss");
     }
 
     [OnNetEvent("rp:close")]
@@ -83,6 +122,7 @@ public sealed partial class ClientMain
         if (_menu)
         {
             _menu = false;
+            _menuTicket = "";
             Native.SetNuiFocus(false, false);
             SendNui("rp:close", new { });
         }
@@ -92,8 +132,7 @@ public sealed partial class ClientMain
     [OnNuiCallback("rp:close")]
     private void LeaveMenu(object? data, NuiCallback cb)
     {
-        API.EmitServer("rp:dismiss");
-        CloseMenu("");
+        DismissMenu();
         cb(new { ok = true });
     }
 
@@ -105,6 +144,7 @@ public sealed partial class ClientMain
         cb(new { ok = _menu });
     }
 }
+
 
 
 

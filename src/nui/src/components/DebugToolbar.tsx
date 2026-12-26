@@ -284,6 +284,19 @@ export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
                 {panelOpen ? 'Close /ui' : 'Open /ui'}
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() =>
+                updateHud({
+                  vehicle: hud.vehicle
+                    ? null
+                    : { speed: 128, altitude: 14, nitro: true, harness: 85, belt: 'On', engine: 92, fuel: 64 },
+                })
+              }
+              className="rounded-lg border border-white/10 bg-zinc-900 px-2.5 py-1.5 font-medium text-zinc-100 hover:bg-zinc-800"
+            >
+              {hud.vehicle ? 'Hide Vehicle HUD' : 'Preview Vehicle HUD'}
+            </button>
           </div>
 
           {/* Mock HUD state */}
@@ -452,7 +465,7 @@ export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="pointer-events-auto fixed right-4 bottom-4 inline-flex min-h-8 items-center gap-2 rounded-lg border border-sky-400/35 bg-zinc-950/90 px-3 py-1.5 text-xs font-semibold text-sky-200 transition-colors hover:bg-zinc-900"
+        className="pointer-events-auto fixed left-4 bottom-4 inline-flex min-h-8 items-center gap-2 rounded-lg border border-sky-400/35 bg-zinc-950/90 px-3 py-1.5 text-xs font-semibold text-sky-200 transition-colors hover:bg-zinc-900"
       >
         <span className={`size-2 rounded-full ${open ? 'bg-emerald-400' : 'bg-sky-400'}`} aria-hidden="true" />
         <span>{open ? 'Hide UI Debugger' : 'Debug UI'}</span>
@@ -460,3 +473,4 @@ export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
     </aside>
   );
 }
+

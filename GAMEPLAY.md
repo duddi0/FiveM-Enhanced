@@ -45,3 +45,13 @@ Use the local development environment for playtesting. The account ID shown on t
 | 10 | Local backup restored to QA, 32 opposing transfers, clean builds, local Release startup and browser simulations |
 
 The browser checks use mock events. Native GTA actions and connected voice require real clients. No public launch is implied by a passing build.
+`/tpm` teleports an administrator to a map waypoint on foot or with the vehicle they are driving. Set a marker first, leave spectator or noclip mode, and choose dry land. The ACE permission is `core.admin.tpm`.
+
+## HUD controls
+
+- Health, hunger and thirst stay visible. Armor, stamina (< 100%), stress, underwater oxygen, parachute status, voice (while speaking or for 4s after **F11**) and radio appear only when active.
+- Cash and bank balances appear for 5s when changed or with `/cash`. Quick slots (`1–5`) appear for 4s when pressed or when inventory slots change.
+- **F11** cycles voice range. The microphone lights up when you speak. Use `/radio 1` through `/radio 99` to join a public voice channel. Hold **Caps Lock** to talk, and use `/radio 0` to leave. Calls take priority.
+- **B** toggles the seatbelt. Unbuckle before exiting. Harness health falls with vehicle body damage while buckled and recovers when repaired. Bikes, boats and trains hide seatbelt and harness indicators.
+- The vehicle panel appears when seated and shows km/h, fuel and engine health, plus altitude when airborne/in aircraft, nitro while active, and seatbelt/harness when supported.
+- Stress rises after taking damage, shooting or driving at 150 km/h or faster, and eases over time. Stress and harness wear are session-local. Oxygen uses a ten-second underwater baseline.

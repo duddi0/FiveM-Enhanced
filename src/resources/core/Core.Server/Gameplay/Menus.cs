@@ -10,6 +10,12 @@ namespace Core.Server;
 
 public sealed partial class Accounts
 {
+    // CasCore blocks JsonSerializerOptions.Web. The React menu expects camelCase keys.
+    private static readonly JsonSerializerOptions MenuJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
     private static void QuickBar(Sessions.Entry e, Profile profile)
     {
         if (e.Handle is not int id || Active.Find(id) != e) return;
@@ -61,7 +67,7 @@ public sealed partial class Accounts
             API.EmitClient(id, "rp:close", ex is Refused ? ex.Message : "Service unavailable. Try again.");
     }
 
-    private async Task Render(Sessions.Entry e, string menu, string message)
+    private async Task Render(Sessions.Entry e, string menu, string message, string replyTo = "")
     {
         var version = ++e.MenuVersion;
         var game = new Gameplay(_connection!);
@@ -165,12 +171,13 @@ public sealed partial class Accounts
             title,
             account,
             ticket = e.Ticket.ToString("N"),
+            replyTo,
             cash = profile.Cash,
             bank = profile.Bank,
             options,
             lines,
             message
-        }, JsonSerializerOptions.Web);
+        }, MenuJson);
         API.EmitClient(id, "rp:menu", json);
     }
 
@@ -233,19 +240,10 @@ public sealed partial class Accounts
             }
             catch (Refused refused) { result = refused.Message; }
             if (version != e.MenuVersion) return;
-            if (Active.Find(p.Handle) == e && Here(e, menu)) await Render(e, menu, result);
+            if (Active.Find(p.Handle) == e && Here(e, menu)) await Render(e, menu, result, ticket);
             else if (Active.Find(p.Handle) == e) API.EmitClient(p.Handle, "rp:close", "");
         }
         catch (Exception ex) { Failure(e, ex); }
         finally { e.Processing = false; }
     }
 }
-
-
-
-
-
-
-
-
-

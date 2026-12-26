@@ -81,7 +81,7 @@ public sealed partial class Accounts
             "ban" => "INSERT INTO bans(account_id,reason) VALUES(@target,@reason)",
             "unban" => "UPDATE bans SET revoked_at=NOW() WHERE account_id=@target AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>NOW())",
             "setrole" when reason is "admin" or "mod" or "user" => "INSERT INTO staff_roles(account_id,staff_role) VALUES(@target,@reason) ON DUPLICATE KEY UPDATE staff_role=VALUES(staff_role)",
-            "kick" or "warn" or "freeze" or "heal" or "revive" or "tp" or "bring" or "spectate" or "noclip" => null,
+            "kick" or "warn" or "freeze" or "heal" or "revive" or "tp" or "tpm" or "bring" or "spectate" or "noclip" => null,
             _ => throw new ArgumentException(nameof(action))
         };
         if (sql != null)
@@ -103,5 +103,6 @@ public sealed partial class Accounts
         return true;
     }
 }
+
 
 

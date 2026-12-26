@@ -17,6 +17,28 @@ export interface HudState {
   hunger?: number;
   thirst?: number;
   talking?: boolean;
+  voiceVisible?: boolean;
   range?: number;
+  stamina?: number;
+  stress?: number;
+  oxygen?: number;
+  underwater?: boolean;
+  parachute?: string;
+  radio?: number;
+  transmitting?: boolean;
+  cash?: number | null;
+  bank?: number | null;
+  walletVisible?: boolean;
+  vehicle?: VehicleHudState | null;
 }
 
+
+export interface VehicleHudState {
+  speed: number;
+  altitude: number | null;
+  nitro: boolean;
+  harness: number | null;
+  belt: 'On' | 'Off' | 'N/A';
+  engine: number;
+  fuel: number;
+}

@@ -40,6 +40,7 @@ public sealed partial class Accounts : IScript
             };
             _connection = config.ConnectionString;
             _ = VerifyDatabaseAsync(_connection);
+            Gameplay.Committed += PublishWallet;
             API.SetInterval(SamplePositions, 3000);
             API.SetInterval(Interactions, 250);
             API.SetInterval(BurnFuel, 30000);
@@ -177,12 +178,4 @@ public sealed partial class Accounts : IScript
         return result;
     }
 }
-
-
-
-
-
-
-
-
 

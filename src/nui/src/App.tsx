@@ -23,6 +23,8 @@ const initialHud: HudState = {
   serverId: isEnvBrowser() ? 1 : 0,
   health: isEnvBrowser() ? 88 : 100,
   armor: isEnvBrowser() ? 45 : 0,
+  ...(isEnvBrowser() ? { hunger: 74, thirst: 61, stamina: 92, stress: 32, oxygen: 100,
+    radio: 12, cash: 125050, bank: 2499910, walletVisible: true, range: 8, talking: true, voiceVisible: true, parachute: "Ready" } : {}),
 };
 
 export function App() {
@@ -126,6 +128,7 @@ function Game() {
     </main>
   );
 }
+
 
 
 

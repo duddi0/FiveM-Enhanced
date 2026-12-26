@@ -1,4 +1,4 @@
-.rp-prompt {position:fixed;bottom:14%;left:50%;transform:translateX(-50%);background:#0e1526f5;border:1px solid #384461;padding:14px 23px;border-radius:12px;overflow:hidden;font-size:15px;color:white}
+.rp-prompt {position:fixed;bottom:calc(4vh + clamp(135px,10.4vw,185px));left:50%;transform:translateX(-50%);background:#0e1526f5;border:1px solid #384461;padding:14px 23px;border-radius:12px;overflow:hidden;font-size:15px;color:white}
 .rp-prompt kbd {padding:4px 8px;border-radius:5px;background:#ff997e;color:#201421;margin-right:12px;font-weight:bold}
 .rp-prompt i {position:absolute;bottom:0;left:0;background:#ff997e;height:3px;animation:rp-fill linear forwards}
 @keyframes rp-fill {from{width:0}to{width:100%}}
@@ -19,3 +19,4 @@
 .rp-bar {position:fixed;bottom:22px;right:22px;display:flex;gap:4px}
 .rp-bar div {background:#101828ed;border:1px solid #33405b;border-radius:8px;color:#f4f6ff;font-size:12px;display:grid;gap:5px;min-width:52px;padding:8px}
 .rp-bar kbd {color:#ff997e;font-weight:bold}
+

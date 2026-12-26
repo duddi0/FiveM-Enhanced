@@ -12,21 +12,48 @@ export function Services() {
   const [value,amount]=useState('');
   const [recipient,target]=useState('');
   useNuiEvent<Menu>('rp:menu',m=>{set(m);wait(false);amount('');target('')});
-  useNuiEvent('rp:close',()=>set(undefined));
-  useEffect(()=>{if(data) ref.current?.showModal(); else ref.current?.close()},[data]);
+  useNuiEvent('rp:close',()=>{wait(false);set(undefined)});
+  const open = data !== undefined;
+  function close() {
+    wait(false);
+    set(undefined);
+    void fetchNui('rp:close').catch(() => {});
+  }
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (!open) {
+      if (dialog.open) dialog.close();
+      return;
+    }
+    // A transaction refresh changes the data, not the lifetime of the modal.
+    try {
+      if (!dialog.open) dialog.showModal();
+    } catch {
+      close();
+      return;
+    }
+    const heartbeat = window.setInterval(() => {
+      if (dialog.open) void fetchNui('rp:alive').catch(() => {});
+    }, 2000);
+    return () => window.clearInterval(heartbeat);
+  }, [open]);
   useEffect(()=>{
     if (!busy || !data) return;
-    const timer=window.setTimeout(()=>{ wait(false);set(undefined);void fetchNui("rp:close") },15000);
+    const timer=window.setTimeout(close,15000);
     return ()=>window.clearTimeout(timer);
   },[busy,data]);
-  function close(){ set(undefined);void fetchNui('rp:close') }
   async function send(key:string){
     if(busy || !data)return;
     wait(true);
-    try{await fetchNui('rp:submit',{ticket:data.ticket,key,value,recipient})}
-    catch{wait(false)}
+    try {
+      const result = await fetchNui('rp:submit',{ticket:data.ticket,key,value,recipient});
+      if (!result.ok) close();
+    } catch { close() }
   }
-  return <dialog className="rp-service" ref={ref} onCancel={close}>
+  return <dialog className="rp-service" ref={ref}
+    onCancel={event => { event.preventDefault(); close() }}
+    onClose={() => { if (open && !ref.current?.open) close() }}>
     {data && <>
       <button className="rp-exit" onClick={close}>Esc ×</button>
       <small>ENHANCED &nbsp; / &nbsp; ACCOUNT #{data.account}</small>

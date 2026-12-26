@@ -120,38 +120,6 @@ public sealed partial class ClientMain : IScript
         SendNui("toast:show", new { title, message, variant, durationMs });
     }
 
-    private async Task HudLoopAsync()
-    {
-        while (true)
-        {
-            await API.Delay(250);
-
-            if (!Native.NetworkIsSessionStarted())
-            {
-                continue;
-            }
-
-            var playerId = Native.PlayerId();
-            var ped = Native.PlayerPedId();
-            var rawHealth = Native.GetEntityHealth(ped);
-            var rawMaxHealth = Native.GetEntityMaxHealth(ped);
-            var healthRange = Math.Max(1, rawMaxHealth - 100);
-            var healthPct = Math.Clamp((rawHealth - 100) * 100f / healthRange, 0f, 100f);
-            var armorPct = Math.Clamp(Native.GetPedArmour(ped), 0, 100);
-
-            SendNui("hud:update", new
-            {
-                visible = true,
-                playerName = _character ?? Native.GetPlayerName(playerId),
-                serverId = Native.GetPlayerServerId(playerId),
-                health = healthPct,
-                armor = armorPct,
-                talking = Native.NetworkIsPlayerTalking(playerId),
-                range = _range,
-            });
-        }
-    }
-
     private async Task InitialSpawnAsync()
     {
         try
@@ -298,11 +266,4 @@ public sealed partial class ClientMain : IScript
         }
     }
 }
-
-
-
-
-
-
-
 

@@ -27,6 +27,9 @@ internal sealed class Sessions
         internal string Menu="";
         internal bool Processing;
         internal long NextMenu;
+        internal int Radio;
+        internal long NextRadio;
+        internal long NextWaypoint;
         internal long NextDecay;
         internal Task Changes=Task.CompletedTask;
         internal DateTime NextLook;
@@ -83,6 +86,8 @@ internal sealed class Sessions
             if (_entries.GetValueOrDefault(e.License) == e) _entries.Remove(e.License);
     }
 }
+
+
 
 
 

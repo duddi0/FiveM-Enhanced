@@ -15,8 +15,11 @@ public sealed partial class ClientMain
     {
         if (_worldReady) return;
         _worldReady = true;
+        _ = InitMinimapAsync();
         Native.NetworkSetVoiceActive(true);
         Native.MumbleSetTalkerProximity(_range);
+        Native.RegisterKeyMapping("belt", "Toggle seatbelt", "keyboard", "B");
+        Native.RegisterKeyMapping("+coreradio", "Talk on public radio", "keyboard", "CAPITAL");
         Native.RegisterKeyMapping("interact", "Use nearby interaction", "keyboard", "E");
         Native.RegisterKeyMapping("voiceRange", "Cycle speaking distance", "keyboard", "F11");
         Native.RegisterKeyMapping("inventory", "Open inventory", "keyboard", "I");
@@ -41,7 +44,12 @@ public sealed partial class ClientMain
         Native.FreezeEntityPosition(_host, true);
     }
 
-    private void Slot(int n) { if (Available() && !_working) API.EmitServer("rp:inventory", n); }
+    private void Slot(int n)
+    {
+        if (!Available() || _working) return;
+        if (n is >= 1 and <= 5) SendNui("world:barShow", new { durationMs = 4000 });
+        API.EmitServer("rp:inventory", n);
+    }
     [OnCommand("inventory")] private void Inventory() => Slot(0);
     [OnCommand("slot1")] private void One() => Slot(1);
     [OnCommand("slot2")] private void Two() => Slot(2);
@@ -55,6 +63,8 @@ public sealed partial class ClientMain
         if (!_worldReady) return;
         _range = _range switch { 3 => 8, 8 => 20, _ => 3 };
         Native.MumbleSetTalkerProximity(_range);
+        _voiceUntil = Environment.TickCount64 + 4000;
+        SendNui("hud:update", new { range = _range, voiceVisible = true });
         ShowToast("Voice", $"Speaking distance: {_range} m");
     }
 
@@ -71,6 +81,8 @@ public sealed partial class ClientMain
     [OnNetEvent("rp:needs")]
     private void NeedsChanged(int hunger, int thirst)
     {
+        _hunger = hunger;
+        _thirst = thirst;
         SendNui("hud:update", new { hunger, thirst });
         if (hunger <= 15 || thirst <= 15) ShowToast("Low supplies", "Visit the chef in Legion Square.", "warning");
     }
@@ -99,5 +111,6 @@ public sealed partial class ClientMain
         SendNui("world:prompt", new { label = place?.Label, duration = 0 });
     }
 }
+
 
 

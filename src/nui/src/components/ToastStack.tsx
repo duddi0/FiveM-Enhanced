@@ -84,7 +84,7 @@ export function ToastStack({ toasts, onDismiss, suppressed }: ToastStackProps) {
       role="region"
       aria-label="Notifications"
       aria-live="polite"
-      className="pointer-events-none fixed top-6 right-6 z-40 flex flex-col gap-2.5"
+      className="pointer-events-none fixed top-6 left-1/2 -translate-x-1/2 z-40 flex flex-col gap-2.5"
     >
       {toasts.map((toast) => (
         <ToastCard key={toast.id} toast={toast} onDismiss={onDismiss} />
@@ -92,3 +92,4 @@ export function ToastStack({ toasts, onDismiss, suppressed }: ToastStackProps) {
     </div>
   );
 }
+

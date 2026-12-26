@@ -37,6 +37,7 @@ public sealed partial class Accounts
             Capture(e);
             QueueSave(e);
             Active.Release(e);
+            if (e.Radio > 0) SyncRadio(e.Radio);
         }
     }
 
@@ -101,6 +102,7 @@ public sealed partial class Accounts
             e.Account = account;
             SendCharacter(id,account);
             QuickBar(e,profile);
+            PublishWallet(account.Id,profile);
         }
         catch (Exception ex)
         {
@@ -114,6 +116,7 @@ public sealed partial class Accounts
         API.EmitClient(id,"core:character:ready",a.Name!,a.Female,
             JsonSerializer.Serialize(a.Look),JsonSerializer.Serialize(a.Position));
 }
+
 
 
 

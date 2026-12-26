@@ -185,6 +185,7 @@ public sealed class ChatScript : IScript
         var builtIns = new[]
         {
             new ChatSuggestionDto("/ui", "Toggle Core control panel"),
+            new ChatSuggestionDto("/cash", "Show cash and bank balance"),
             new ChatSuggestionDto("/respawn", "Respawn player at Legion Square"),
             new ChatSuggestionDto("/pingserver", "Send test ping to server"),
             new ChatSuggestionDto("/toggleChat", "Cycle chat visibility mode", new[]
