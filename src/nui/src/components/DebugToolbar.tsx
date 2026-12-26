@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChatDebugControls } from '../chat/ChatDebugControls';
 import {
   dispatchNuiEvent,
   subscribeNuiDebugLog,
@@ -11,16 +12,50 @@ interface DebugToolbarProps {
   panelOpen: boolean;
 }
 
+interface Position {
+  left: number;
+  top: number;
+}
+
 const TOAST_VARIANTS: ToastVariant[] = ['info', 'success', 'warning', 'error'];
+const MARGIN = 16;
 
 export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<Position | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
   const [customType, setCustomType] = useState('toast:show');
   const [customPayload, setCustomPayload] = useState(
     '{\n  "title": "Custom Event",\n  "message": "Sent from UI debugger",\n  "variant": "info"\n}',
   );
   const [customError, setCustomError] = useState<string | null>(null);
   const [logs, setLogs] = useState<NuiDebugLogEntry[]>([]);
+
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const handleRef = useRef<HTMLButtonElement | null>(null);
+  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const announceTimerRef = useRef<number | undefined>(undefined);
+
+  const clampPosition = useCallback((left: number, top: number): Position => {
+    const el = panelRef.current;
+    const width = el?.offsetWidth ?? 320;
+    const height = el?.offsetHeight ?? 480;
+    const maxLeft = Math.max(0, window.innerWidth - width);
+    const maxTop = Math.max(0, window.innerHeight - height);
+    return {
+      left: Math.max(0, Math.min(left, maxLeft)),
+      top: Math.max(0, Math.min(top, maxTop)),
+    };
+  }, []);
+
+  const announce = useCallback((msg: string) => {
+    setAnnouncement(msg);
+    if (announceTimerRef.current !== undefined) {
+      window.clearTimeout(announceTimerRef.current);
+    }
+    announceTimerRef.current = window.setTimeout(() => setAnnouncement(''), 1000);
+  }, []);
 
   useEffect(() => {
     return subscribeNuiDebugLog((entry) => {
@@ -36,6 +71,97 @@ export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
       ]);
     });
   }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setPosition((prev) => (prev ? clampPosition(prev.left, prev.top) : prev));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (announceTimerRef.current !== undefined) {
+        window.clearTimeout(announceTimerRef.current);
+      }
+    };
+  }, [clampPosition]);
+
+  const startDrag = (event: React.PointerEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    const interactive = target.closest('button, input, select, textarea, a');
+    if (event.button !== 0 || (interactive && interactive !== handleRef.current)) {
+      return;
+    }
+
+    const panel = panelRef.current;
+    const captureTarget = handleRef.current ?? event.currentTarget;
+    if (!panel) {
+      return;
+    }
+
+    const rect = panel.getBoundingClientRect();
+    dragOffsetRef.current = {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    };
+    setPosition({ left: rect.left, top: rect.top });
+    setDragging(true);
+    captureTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveDrag = (event: React.PointerEvent<HTMLElement>) => {
+    if (!dragging) {
+      return;
+    }
+    const next = clampPosition(
+      event.clientX - dragOffsetRef.current.x,
+      event.clientY - dragOffsetRef.current.y,
+    );
+    setPosition(next);
+  };
+
+  const stopDrag = () => {
+    setDragging(false);
+  };
+
+  const handleDragKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const step = event.shiftKey ? 48 : 16;
+    let dx = 0;
+    let dy = 0;
+    let label = '';
+
+    if (event.key === 'ArrowLeft') {
+      dx = -step;
+      label = 'moved left';
+    } else if (event.key === 'ArrowRight') {
+      dx = step;
+      label = 'moved right';
+    } else if (event.key === 'ArrowUp') {
+      dy = -step;
+      label = 'moved up';
+    } else if (event.key === 'ArrowDown') {
+      dy = step;
+      label = 'moved down';
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    const rect = panelRef.current?.getBoundingClientRect();
+    const baseLeft = position?.left ?? rect?.left ?? MARGIN;
+    const baseTop = position?.top ?? rect?.top ?? MARGIN;
+    setPosition(clampPosition(baseLeft + dx, baseTop + dy));
+    announce(`UI Debugger ${label}`);
+  };
+
+  const dockSide = (side: 'left' | 'right') => {
+    const panel = panelRef.current;
+    const width = panel?.offsetWidth ?? 320;
+    const rect = panel?.getBoundingClientRect();
+    const top = position?.top ?? rect?.top ?? MARGIN;
+    const targetLeft = side === 'left' ? MARGIN : window.innerWidth - width - MARGIN;
+    setPosition(clampPosition(targetLeft, top));
+    announce(`UI Debugger docked ${side}`);
+  };
 
   const updateHud = (patch: Partial<HudState>) => {
     dispatchNuiEvent('hud:update', patch);
@@ -66,37 +192,77 @@ export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
   };
 
   return (
-    <aside
-      aria-label="NUI Browser Debugger"
-      className="pointer-events-auto fixed top-4 left-4 z-50 flex flex-col items-start gap-2"
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        className="inline-flex min-h-8 items-center gap-2 rounded-lg border border-sky-400/35 bg-zinc-950/90 px-3 py-1.5 text-xs font-semibold text-sky-200 shadow-lg backdrop-blur-md transition-colors hover:bg-zinc-900"
-      >
-        <span className={`size-2 rounded-full ${open ? 'bg-emerald-400' : 'bg-sky-400'}`} aria-hidden="true" />
-        <span>{open ? 'Hide UI Debugger' : 'Debug UI'}</span>
-      </button>
+    <aside aria-label="NUI Browser Debugger" className="pointer-events-none fixed inset-0 z-50">
+      <div className="visually-hidden" aria-live="polite">
+        {announcement}
+      </div>
 
       {open && (
-        <div className="flex max-h-[calc(100vh-4.5rem)] w-80 flex-col gap-3 overflow-y-auto rounded-2xl border border-white/12 bg-zinc-950/92 p-4 text-xs text-zinc-200 shadow-2xl backdrop-blur-xl">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2">
-            <div>
-              <p className="text-sm font-semibold text-zinc-100">UI Debugger</p>
-              <p className="text-[11px] text-zinc-400">Browser preview only (hidden in FiveM)</p>
+        <div
+          ref={panelRef}
+          style={
+            position
+              ? { left: `${position.left}px`, top: `${position.top}px` }
+              : { right: `${MARGIN}px`, bottom: '3.5rem' }
+          }
+          className="pointer-events-auto fixed flex max-h-[calc(100vh-4.5rem)] w-80 flex-col gap-3 overflow-y-auto rounded-2xl border border-white/12 bg-zinc-950/92 p-4 text-xs text-zinc-200"
+        >
+          <div
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={stopDrag}
+            onPointerCancel={stopDrag}
+            className="flex items-center justify-between gap-2 border-b border-white/10 pb-2"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                ref={handleRef}
+                type="button"
+                onLostPointerCapture={stopDrag}
+                onKeyDown={handleDragKeyDown}
+                aria-label="Move UI Debugger panel. Drag or use arrow keys."
+                className={`drag-handle inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 ${dragging ? 'dragging' : ''}`}
+              >
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="size-3.5">
+                  <path d="M5 3.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm0 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm0 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm6-9a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm0 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm0 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" />
+                </svg>
+              </button>
+              <div className="min-w-0 select-none">
+                <p className="truncate text-sm font-semibold text-zinc-100">UI Debugger</p>
+                <p className="truncate text-[10px] text-zinc-400">Drag bar or use arrows</p>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close debugger"
-              className="inline-flex size-6 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
-            >
-              <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="size-4">
-                <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-              </svg>
-            </button>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => dockSide('left')}
+                aria-label="Move debugger left"
+                title="Dock left"
+                className="inline-flex h-6 items-center rounded border border-white/10 bg-zinc-900 px-1.5 text-[10px] text-zinc-300 hover:bg-zinc-800"
+              >
+                L
+              </button>
+              <button
+                type="button"
+                onClick={() => dockSide('right')}
+                aria-label="Move debugger right"
+                title="Dock right"
+                className="inline-flex h-6 items-center rounded border border-white/10 bg-zinc-900 px-1.5 text-[10px] text-zinc-300 hover:bg-zinc-800"
+              >
+                R
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close debugger"
+                className="inline-flex size-6 items-center justify-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
+              >
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="size-4">
+                  <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           {/* Views */}
@@ -200,7 +366,7 @@ export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
             </div>
           </div>
 
-          {/* Toast triggers */}
+          {/* Toasts */}
           <div className="flex flex-col gap-1.5 border-t border-white/10 pt-2.5">
             <p className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">Toasts</p>
             <div className="grid grid-cols-4 gap-1.5">
@@ -216,6 +382,8 @@ export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
               ))}
             </div>
           </div>
+
+          <ChatDebugControls />
 
           {/* Custom event sender */}
           <div className="flex flex-col gap-1.5 border-t border-white/10 pt-2.5">
@@ -279,6 +447,16 @@ export function DebugToolbar({ hud, panelOpen }: DebugToolbarProps) {
           </div>
         </div>
       )}
+
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="pointer-events-auto fixed right-4 bottom-4 inline-flex min-h-8 items-center gap-2 rounded-lg border border-sky-400/35 bg-zinc-950/90 px-3 py-1.5 text-xs font-semibold text-sky-200 transition-colors hover:bg-zinc-900"
+      >
+        <span className={`size-2 rounded-full ${open ? 'bg-emerald-400' : 'bg-sky-400'}`} aria-hidden="true" />
+        <span>{open ? 'Hide UI Debugger' : 'Debug UI'}</span>
+      </button>
     </aside>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ChatBox } from './chat/ChatBox';
 import { CorePanel } from './components/CorePanel';
 import { DebugToolbar } from './components/DebugToolbar';
 import { Hud } from './components/Hud';
@@ -96,6 +97,7 @@ export function App() {
 
   return (
     <main className="pointer-events-none relative h-full w-full">
+      <ChatBox />
       <Hud hud={hud} />
 
       {isEnvBrowser() && <DebugToolbar hud={hud} panelOpen={panelOpen} />}
