@@ -112,15 +112,16 @@ if (Test-Path $srcCfg) {
         }
 
         if ($cfgText -notmatch '(?m)^\s*ensure\s+_dev_reloader\b') {
+            $reloaderBlock = "add_ace resource._dev_reloader command.refresh allow`r`nadd_ace resource._dev_reloader command.restart allow`r`nadd_ace resource._dev_reloader command.ensure allow`r`nensure _dev_reloader"
             if ($cfgText -match '(?m)^\s*ensure\s+chat\b.*$') {
                 $cfgText = [regex]::Replace(
                     $cfgText,
                     '(?m)^(\s*ensure\s+chat\b.*)$',
-                    { param($m) $m.Groups[1].Value.TrimEnd("`r") + "`r`nensure _dev_reloader" }
+                    { param($m) $m.Groups[1].Value.TrimEnd("`r") + "`r`n" + $reloaderBlock }
                 )
             }
             else {
-                $cfgText = $cfgText.TrimEnd() + "`r`nensure _dev_reloader`r`n"
+                $cfgText = $cfgText.TrimEnd() + "`r`n" + $reloaderBlock + "`r`n"
             }
         }
     }

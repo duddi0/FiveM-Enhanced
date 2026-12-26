@@ -13,6 +13,10 @@
 # Centralized MSBuild intermediate output
 /src/.obj/
 
+# NUI dependencies & build output
+node_modules/
+/src/nui/dist/
+
 # .NET build artifacts
 bin/
 obj/

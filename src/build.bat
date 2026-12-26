@@ -9,6 +9,7 @@ exit /b %ERRORLEVEL%
 
 :release_build
 set "BUILD_DIR=%SRC_NO_SLASH%\..\build"
+set "NUI_DIR=%SRC_NO_SLASH%\nui"
 
 if exist "%BUILD_DIR%\resources" (
     echo [build] Cleaning previous build resources...
@@ -28,6 +29,30 @@ robocopy "%SRC_DIR%resources" "%BUILD_DIR%\resources" /S /NFL /NDL /NJH /NJS /NC
 if errorlevel 8 (
     echo [build] Resource sync failed with robocopy exit code %ERRORLEVEL%.
     exit /b 1
+)
+
+if exist "%NUI_DIR%\package.json" (
+    echo [build] Building NUI ^(Vite + React + Tailwind^)...
+    pushd "%NUI_DIR%"
+    if not exist "node_modules" call npm install
+    if errorlevel 1 (
+        popd
+        echo [build] npm install failed.
+        exit /b 1
+    )
+    call npm run build
+    if errorlevel 1 (
+        popd
+        echo [build] NUI build failed.
+        exit /b 1
+    )
+    popd
+    if not exist "%BUILD_DIR%\resources\core\nui" mkdir "%BUILD_DIR%\resources\core\nui"
+    robocopy "%NUI_DIR%\dist" "%BUILD_DIR%\resources\core\nui" /MIR /NFL /NDL /NJH /NJS /NC /NS >nul
+    if errorlevel 8 (
+        echo [build] NUI sync failed with robocopy exit code %ERRORLEVEL%.
+        exit /b 1
+    )
 )
 
 echo [build] Syncing server config, launcher, and encrypted CFX key...

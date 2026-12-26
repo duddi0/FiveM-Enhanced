@@ -1,4 +1,6 @@
+using System.Text.Json;
 using CitizenFX.FiveM.Client;
+using CitizenFX.FiveM.Client.Script;
 using CitizenFX.FiveM.Shared.Script;
 using Core.Shared;
 
@@ -7,6 +9,10 @@ namespace Core.Client;
 public sealed class ClientMain : IScript
 {
     private static readonly string[] CandidateModels = ["mp_m_freemode_01", "a_m_y_skater_01", "player_zero"];
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
 
     private const float DefaultSpawnX = 195.5f;
     private const float DefaultSpawnY = -933.3f;
@@ -14,11 +20,19 @@ public sealed class ClientMain : IScript
     private const float DefaultSpawnHeading = 144.0f;
 
     private bool _isSpawning;
+    private bool _panelOpen;
 
     public void Initialize()
     {
         API.Log.Info("[core] Client initialized on .NET 10.");
         _ = InitialSpawnAsync();
+        _ = HudLoopAsync();
+    }
+
+    [OnCommand("ui")]
+    private void OnToggleUiCommand()
+    {
+        SetPanelOpen(!_panelOpen);
     }
 
     [OnCommand("respawn")]
@@ -37,6 +51,82 @@ public sealed class ClientMain : IScript
     private void OnClientPong(string response)
     {
         API.Log.Info($"[core] {response}");
+        ShowToast("Server Pong", response, "success");
+    }
+
+    [OnNuiCallback("ui:close")]
+    private void OnNuiClose(NuiCallback cb)
+    {
+        SetPanelOpen(false);
+        cb(new { ok = true });
+    }
+
+    [OnNuiCallback("ui:pingServer")]
+    private void OnNuiPingServer(IDictionary<string, object>? data, NuiCallback cb)
+    {
+        var message = "Hello from Core NUI";
+        if (data is not null && data.TryGetValue("message", out var value) && value is not null)
+        {
+            message = value.ToString() ?? message;
+        }
+
+        API.EmitServer(CoreEvents.ServerPing, message);
+        cb(new { ok = true });
+    }
+
+    [OnNuiCallback("ui:respawn")]
+    private void OnNuiRespawn(NuiCallback cb)
+    {
+        _ = SpawnPlayerAsync(DefaultSpawnX, DefaultSpawnY, DefaultSpawnZ, DefaultSpawnHeading);
+        cb(new { ok = true });
+    }
+
+    private void SetPanelOpen(bool open)
+    {
+        _panelOpen = open;
+        Native.SetNuiFocus(open, open);
+        SendNui("panel:setOpen", new { open });
+    }
+
+    private static void SendNui(string type, object payload)
+    {
+        var json = JsonSerializer.Serialize(new { type, payload }, JsonOptions);
+        Native.SendNuiMessage(json);
+    }
+
+    private static void ShowToast(string title, string message, string variant = "info", int durationMs = 4000)
+    {
+        SendNui("toast:show", new { title, message, variant, durationMs });
+    }
+
+    private async Task HudLoopAsync()
+    {
+        while (true)
+        {
+            await API.Delay(250);
+
+            if (!Native.NetworkIsSessionStarted())
+            {
+                continue;
+            }
+
+            var playerId = Native.PlayerId();
+            var ped = Native.PlayerPedId();
+            var rawHealth = Native.GetEntityHealth(ped);
+            var rawMaxHealth = Native.GetEntityMaxHealth(ped);
+            var healthRange = Math.Max(1, rawMaxHealth - 100);
+            var healthPct = Math.Clamp((rawHealth - 100) * 100f / healthRange, 0f, 100f);
+            var armorPct = Math.Clamp(Native.GetPedArmour(ped), 0, 100);
+
+            SendNui("hud:update", new
+            {
+                visible = true,
+                playerName = Native.GetPlayerName(playerId),
+                serverId = Native.GetPlayerServerId(playerId),
+                health = healthPct,
+                armor = armorPct,
+            });
+        }
     }
 
     private async Task InitialSpawnAsync()
@@ -51,6 +141,7 @@ public sealed class ClientMain : IScript
             if (API.Players.Local.State.TryGet<bool>("core:spawned", out var alreadySpawned) && alreadySpawned)
             {
                 API.Log.Info("[core] Hot-reloaded client script without respawning.");
+                ShowToast("Core Reloaded", "Client UI and scripts reloaded cleanly.", "info", 3000);
                 return;
             }
 
@@ -164,6 +255,7 @@ public sealed class ClientMain : IScript
             API.Players.Local.State.Set("core:spawned", true, false);
 
             API.Log.Info("[core] Player spawned.");
+            ShowToast("Welcome", "Use /ui to open the Core menu.", "success");
         }
         catch (Exception ex)
         {

@@ -8,14 +8,15 @@ $srcRoot = [System.IO.Path]::GetFullPath($SrcDir)
 $watchDirs = @(
     (Join-Path $srcRoot 'resources'),
     (Join-Path $srcRoot 'libs'),
-    (Join-Path $srcRoot 'server')
+    (Join-Path $srcRoot 'server'),
+    (Join-Path $srcRoot 'nui')
 ) | Where-Object { Test-Path $_ }
 
 function Get-Snapshot {
     $map = @{}
     foreach ($dir in $watchDirs) {
         Get-ChildItem -Path $dir -Recurse -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '\\(bin|obj|\.obj|\.vs)\\' } |
+            Where-Object { $_.FullName -notmatch '\\(bin|obj|\.obj|\.vs|node_modules|dist)\\' } |
             ForEach-Object { $map[$_.FullName] = $_.LastWriteTimeUtc.Ticks }
     }
     return $map
@@ -30,7 +31,7 @@ function SnapshotsDiffer {
     return $false
 }
 
-Write-Host "[watch] Watching src\resources, src\libs, src\server for changes (Ctrl+C to stop)..."
+Write-Host "[watch] Watching src\resources, src\libs, src\server, src\nui for changes (Ctrl+C to stop)..."
 $lastSnapshot = Get-Snapshot
 
 while ($true) {

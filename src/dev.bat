@@ -4,6 +4,7 @@ set "SRC_DIR=%~dp0"
 set "SRC_NO_SLASH=%SRC_DIR:~0,-1%"
 set "DEV_DIR=%SRC_NO_SLASH%\..\dev"
 set "ARTIFACT_EXE=%SRC_NO_SLASH%\..\Artifact\cfx-server.exe"
+set "NUI_DIR=%SRC_NO_SLASH%\nui"
 
 if not exist "%DEV_DIR%\resources" mkdir "%DEV_DIR%\resources"
 
@@ -19,6 +20,30 @@ robocopy "%SRC_DIR%resources" "%DEV_DIR%\resources" /S /NFL /NDL /NJH /NJS /NC /
 if errorlevel 8 (
     echo [dev] Resource sync failed with robocopy exit code %ERRORLEVEL%.
     exit /b 1
+)
+
+if exist "%NUI_DIR%\package.json" (
+    echo [dev] Building NUI ^(Vite + React + Tailwind^)...
+    pushd "%NUI_DIR%"
+    if not exist "node_modules" call npm install
+    if errorlevel 1 (
+        popd
+        echo [dev] npm install failed.
+        exit /b 1
+    )
+    call npm run build
+    if errorlevel 1 (
+        popd
+        echo [dev] NUI build failed.
+        exit /b 1
+    )
+    popd
+    if not exist "%DEV_DIR%\resources\core\nui" mkdir "%DEV_DIR%\resources\core\nui"
+    robocopy "%NUI_DIR%\dist" "%DEV_DIR%\resources\core\nui" /MIR /NFL /NDL /NJH /NJS /NC /NS >nul
+    if errorlevel 8 (
+        echo [dev] NUI sync failed with robocopy exit code %ERRORLEVEL%.
+        exit /b 1
+    )
 )
 
 echo [dev] Syncing server config, launcher, and encrypted CFX key...
