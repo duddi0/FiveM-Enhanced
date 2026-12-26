@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CorePanel } from './components/CorePanel';
+import { DebugToolbar } from './components/DebugToolbar';
 import { Hud } from './components/Hud';
 import { ToastStack } from './components/ToastStack';
 import { fetchNui, isEnvBrowser, useNuiEvent } from './lib/nui';
@@ -97,30 +98,7 @@ export function App() {
     <main className="pointer-events-none relative h-full w-full">
       <Hud hud={hud} />
 
-      {isEnvBrowser() && !panelOpen && (
-        <div className="pointer-events-auto fixed top-6 left-6 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setPanelOpen(true)}
-            className="rounded-lg border border-white/15 bg-zinc-900/90 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-800"
-          >
-            Open /ui Panel
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              pushToast({
-                title: 'Preview Toast',
-                message: 'Browser preview notification.',
-                variant: 'success',
-              })
-            }
-            className="rounded-lg border border-emerald-400/25 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
-          >
-            Test Toast
-          </button>
-        </div>
-      )}
+      {isEnvBrowser() && <DebugToolbar hud={hud} panelOpen={panelOpen} />}
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} suppressed={panelOpen} />
 

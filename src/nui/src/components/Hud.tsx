@@ -30,7 +30,7 @@ export function Hud({ hud }: HudProps) {
   return (
     <aside
       aria-label="Player HUD"
-      className="pointer-events-none fixed bottom-6 left-6 flex w-60 flex-col gap-2.5 rounded-xl border border-white/10 bg-zinc-950/75 p-3.5 shadow-xl backdrop-blur-md"
+      className="pointer-events-none fixed bottom-6 left-[clamp(19rem,18vw,24rem)] flex w-60 flex-col gap-2.5 rounded-xl border border-white/15 bg-zinc-950/85 p-3.5"
     >
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
         <div className="min-w-0">
@@ -45,10 +45,6 @@ export function Hud({ hud }: HudProps) {
 
       <MeterBar label="Health" value={hud.health} colorClass="bg-emerald-400" />
       <MeterBar label="Armor" value={hud.armor} colorClass="bg-sky-400" />
-
-      <p className="pt-0.5 text-[10px] text-zinc-400">
-        Press <kbd className="rounded bg-zinc-800 px-1 py-0.5 font-mono text-zinc-200">/ui</kbd> for menu
-      </p>
     </aside>
   );
 }

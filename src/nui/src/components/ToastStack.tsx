@@ -49,7 +49,7 @@ function ToastCard({
 
   return (
     <div
-      className={`toast-enter pointer-events-auto flex w-80 items-start gap-3 rounded-xl border p-3 shadow-xl backdrop-blur-md ${variantStyles[toast.variant]}`}
+      className={`toast-enter pointer-events-auto flex w-80 items-start gap-3 rounded-xl border p-3 ${variantStyles[toast.variant]}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

@@ -33,20 +33,30 @@ export function CorePanel({
     }
   }, [open]);
 
+  const handleDismiss = () => {
+    const dialog = dialogRef.current;
+    if (dialog?.open) {
+      dialog.close();
+    }
+    if (open) {
+      onClose();
+    }
+  };
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby="core-panel-title"
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        handleDismiss();
       }}
       onClose={() => {
         if (open) {
           onClose();
         }
       }}
-      className="m-auto w-full max-w-md rounded-2xl border border-white/12 bg-zinc-950/92 p-0 text-zinc-100 shadow-2xl backdrop-blur-xl"
+      className="pointer-events-auto m-auto w-full max-w-md rounded-2xl border border-white/15 bg-zinc-950/95 p-0 text-zinc-100"
     >
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div>
@@ -59,7 +69,7 @@ export function CorePanel({
         </div>
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleDismiss}
           aria-label="Close panel"
           className="inline-flex size-8 items-center justify-center rounded-lg border border-white/10 bg-zinc-900 text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
         >
@@ -114,7 +124,7 @@ export function CorePanel({
         <span>Press Esc to close and return to game</span>
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleDismiss}
           className="rounded-md px-2 py-1 font-medium text-zinc-200 hover:bg-white/10"
         >
           Close

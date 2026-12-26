@@ -55,7 +55,7 @@ public sealed class ClientMain : IScript
     }
 
     [OnNuiCallback("ui:close")]
-    private void OnNuiClose(NuiCallback cb)
+    private void OnNuiClose(object? data, NuiCallback cb)
     {
         SetPanelOpen(false);
         cb(new { ok = true });
@@ -75,7 +75,7 @@ public sealed class ClientMain : IScript
     }
 
     [OnNuiCallback("ui:respawn")]
-    private void OnNuiRespawn(NuiCallback cb)
+    private void OnNuiRespawn(object? data, NuiCallback cb)
     {
         _ = SpawnPlayerAsync(DefaultSpawnX, DefaultSpawnY, DefaultSpawnZ, DefaultSpawnHeading);
         cb(new { ok = true });
