@@ -1,4 +1,7 @@
+import { Services } from './gameplay/Services';
+import { Prompt } from './gameplay/Prompt';
 import { useCallback, useEffect, useState } from 'react';
+import { AuthScreen } from './auth/AuthScreen';
 import { ChatBox } from './chat/ChatBox';
 import { CorePanel } from './components/CorePanel';
 import { DebugToolbar } from './components/DebugToolbar';
@@ -23,6 +26,12 @@ const initialHud: HudState = {
 };
 
 export function App() {
+  const [auth, setAuth] = useState(!isEnvBrowser() || window.location.hash === "#auth");
+  useNuiEvent("auth:complete", () => setAuth(false));
+  return auth ? <AuthScreen finish={() => setAuth(false)} /> : <Game />;
+}
+
+function Game() {
   const [hud, setHud] = useState<HudState>(initialHud);
   const [panelOpen, setPanelOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -99,6 +108,8 @@ export function App() {
     <main className="pointer-events-none relative h-full w-full">
       <ChatBox />
       <Hud hud={hud} />
+      <Prompt />
+      <Services />
 
       {isEnvBrowser() && <DebugToolbar hud={hud} panelOpen={panelOpen} />}
 
@@ -115,3 +126,6 @@ export function App() {
     </main>
   );
 }
+
+
+

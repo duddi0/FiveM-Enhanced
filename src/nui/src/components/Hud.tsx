@@ -39,12 +39,15 @@ export function Hud({ hud }: HudProps) {
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-300 uppercase">
           <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-          Live
+          {hud.talking ? "Speaking" : "Voice"} · {hud.range ?? 8} m
         </span>
       </div>
 
       <MeterBar label="Health" value={hud.health} colorClass="bg-emerald-400" />
       <MeterBar label="Armor" value={hud.armor} colorClass="bg-sky-400" />
+      <MeterBar label="Hunger" value={hud.hunger ?? 100} colorClass="bg-amber-400" />
+      <MeterBar label="Thirst" value={hud.thirst ?? 100} colorClass="bg-sky-300" />
     </aside>
   );
 }
+

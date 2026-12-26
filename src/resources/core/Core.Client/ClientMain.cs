@@ -6,7 +6,7 @@ using Core.Shared;
 
 namespace Core.Client;
 
-public sealed class ClientMain : IScript
+public sealed partial class ClientMain : IScript
 {
     private static readonly string[] CandidateModels = ["mp_m_freemode_01", "a_m_y_skater_01", "player_zero"];
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -20,6 +20,24 @@ public sealed class ClientMain : IScript
     private const float DefaultSpawnHeading = 144.0f;
 
     private bool _isSpawning;
+    private string? _character;
+    private bool _female;
+
+    [OnNetEvent("core:character:ready")]
+    private void CharacterReady(string name, bool female, string look, string position)
+    {
+        if (_character != null) return;
+        _character = name;
+        Native.SetNuiFocus(false,false);
+        SendNui("auth:complete",new {});
+        _female = female;
+        var values = JsonSerializer.Deserialize<int[]>(look);
+        _firstLook = !CharacterData.Valid(values);
+        _look = _firstLook ? CharacterData.Defaults(female) : values!;
+        var point = JsonSerializer.Deserialize<float[]>(position);
+        _ = CharacterData.Safe(point) ? SpawnPlayerAsync(point![0],point[1],point[2],point[3])
+            : SpawnPlayerAsync(DefaultSpawnX, DefaultSpawnY, DefaultSpawnZ, DefaultSpawnHeading);
+    }
     private bool _panelOpen;
 
     public void Initialize()
@@ -29,16 +47,19 @@ public sealed class ClientMain : IScript
         _ = HudLoopAsync();
     }
 
+    [OnNetEvent("core:admin:feedback")]
+    private void AdminFeedback(string message) => ShowToast("Administration", message);
+
     [OnCommand("ui")]
     private void OnToggleUiCommand()
     {
-        SetPanelOpen(!_panelOpen);
+        if (_character != null && _draft == null && !_menu) SetPanelOpen(!_panelOpen);
     }
 
     [OnCommand("respawn")]
     private void OnRespawnCommand()
     {
-        _ = SpawnPlayerAsync(DefaultSpawnX, DefaultSpawnY, DefaultSpawnZ, DefaultSpawnHeading);
+        if (_character!=null) API.EmitServer("rp:hospital");
     }
 
     [OnCommand("pingserver")]
@@ -77,7 +98,7 @@ public sealed class ClientMain : IScript
     [OnNuiCallback("ui:respawn")]
     private void OnNuiRespawn(object? data, NuiCallback cb)
     {
-        _ = SpawnPlayerAsync(DefaultSpawnX, DefaultSpawnY, DefaultSpawnZ, DefaultSpawnHeading);
+        if (_character!=null) API.EmitServer("rp:hospital");
         cb(new { ok = true });
     }
 
@@ -121,10 +142,12 @@ public sealed class ClientMain : IScript
             SendNui("hud:update", new
             {
                 visible = true,
-                playerName = Native.GetPlayerName(playerId),
+                playerName = _character ?? Native.GetPlayerName(playerId),
                 serverId = Native.GetPlayerServerId(playerId),
                 health = healthPct,
                 armor = armorPct,
+                talking = Native.NetworkIsPlayerTalking(playerId),
+                range = _range,
             });
         }
     }
@@ -138,16 +161,16 @@ public sealed class ClientMain : IScript
                 await API.Delay(50);
             }
 
-            if (API.Players.Local.State.TryGet<bool>("core:spawned", out var alreadySpawned) && alreadySpawned)
-            {
-                API.Log.Info("[core] Hot-reloaded client script without respawning.");
-                ShowToast("Core Reloaded", "Client UI and scripts reloaded cleanly.", "info", 3000);
-                return;
-            }
-
-            // Allow initial streaming & game registries a moment to settle on session start.
             await API.Delay(500);
-            await SpawnPlayerAsync(DefaultSpawnX, DefaultSpawnY, DefaultSpawnZ, DefaultSpawnHeading);
+            Native.ShutdownLoadingScreen();
+            Native.ShutdownLoadingScreenNui();
+            Native.FreezeEntityPosition(Native.PlayerPedId(), true);
+            Native.SetPlayerControl(Native.PlayerId(), false, 0);
+            while (_character == null)
+            {
+                if (!Native.IsNuiFocused()) Native.SetNuiFocus(true,true);
+                await API.Delay(400);
+            }
         }
         catch (Exception ex)
         {
@@ -155,9 +178,9 @@ public sealed class ClientMain : IScript
         }
     }
 
-    private static async Task<uint?> TryLoadFirstAvailableModelAsync()
+    private async Task<uint?> TryLoadFirstAvailableModelAsync()
     {
-        foreach (var modelName in CandidateModels)
+        foreach (var modelName in _female ? new[] { "mp_f_freemode_01" } : CandidateModels)
         {
             var hash = unchecked((uint)Native.GetHashKey(modelName));
 
@@ -198,7 +221,7 @@ public sealed class ClientMain : IScript
 
     private async Task SpawnPlayerAsync(float x, float y, float z, float heading)
     {
-        if (_isSpawning)
+        if (_character == null || _isSpawning || _draft != null || _frozen || _fly || _watch != 0)
         {
             return;
         }
@@ -234,6 +257,7 @@ public sealed class ClientMain : IScript
 
             var ped = Native.PlayerPedId();
             Native.SetPedDefaultComponentVariation(ped);
+            ApplyLook(_look);
             Native.FreezeEntityPosition(ped, true);
 
             Native.RequestCollisionAtCoord(x, y, z);
@@ -254,6 +278,10 @@ public sealed class ClientMain : IScript
             Native.SetPlayerControl(playerId, true, 0);
             API.Players.Local.State.Set("core:spawned", true, false);
 
+            SendNui("world:bar",_slots);
+            API.EmitServer("core:spawned");
+            _ = World();
+            if (_firstLook) { _firstLook = false; OpenLook(); }
             API.Log.Info("[core] Player spawned.");
             ShowToast("Welcome", "Use /ui to open the Core menu.", "success");
         }
@@ -270,3 +298,11 @@ public sealed class ClientMain : IScript
         }
     }
 }
+
+
+
+
+
+
+
+

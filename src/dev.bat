@@ -60,9 +60,10 @@ if /i "%~1"=="--no-run" (
 
 powershell -NoProfile -NonInteractive -Command "$exe = [System.IO.Path]::GetFullPath('%ARTIFACT_EXE%'); $running = Get-Process -Name 'cfx-server' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }; if ($running) { exit 10 }"
 if errorlevel 10 (
-    echo [dev] cfx-server.exe is already running; _dev_reloader will hot-reload your changes without restarting.
+    echo [dev] cfx-server.exe is already running; core will hot-reload your changes without restarting.
     exit /b 0
 )
 
 echo [dev] Starting cfx-server.exe...
 call "%DEV_DIR%\start.bat"
+

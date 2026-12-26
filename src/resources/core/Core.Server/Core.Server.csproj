@@ -1,9 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <PackageReference Include="CitizenFX.FiveM.Server" Version="0.0.5-alpha" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Core.Shared\Core.Shared.csproj" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(AccountTests)' == 'true'">
+    <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);ACCOUNT_TESTS</DefineConstants>
+    <OutputPath>$(SrcRoot).obj\Core.Server\account-tests\</OutputPath>
+  </PropertyGroup>
 </Project>
+
+

@@ -32,7 +32,8 @@ public sealed class ChatScript : IScript
             return;
         }
 
-        var senderName = string.IsNullOrWhiteSpace(player.Name) ? (author ?? "Player") : player.Name;
+        var senderName = Accounts.Active.Find(player.Handle)?.Account?.Name;
+        if (senderName == null) return;
         RouteMessage(player.Handle, senderName, message.Trim(), mode, fromConsole: false);
     }
 
@@ -44,7 +45,8 @@ public sealed class ChatScript : IScript
             return;
         }
 
-        RouteMessage(player.Handle, player.Name, "/" + command.Trim(), mode: null, fromConsole: true);
+        if (Accounts.Active.Find(player.Handle)?.Account?.Name is {} character)
+            RouteMessage(player.Handle, character, "/" + command.Trim(), mode: null, fromConsole: true);
         Native.CancelEvent();
     }
 
@@ -84,6 +86,7 @@ public sealed class ChatScript : IScript
     [OnCommand("say")]
     private void OnSayCommand([FromSource] Player? source, [FromRawCommand] string? rawCommand)
     {
+        if (source != null && !Accounts.Allowed(source, "say")) return;
         var text = rawCommand is not null && rawCommand.Length > 4
             ? rawCommand[4..].Trim()
             : string.Empty;
@@ -169,3 +172,6 @@ public sealed class ChatScript : IScript
         }
     }
 }
+
+
+

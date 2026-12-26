@@ -106,8 +106,8 @@ export function CorePanel({
           onClick={onRespawn}
           className="flex min-h-10 items-center justify-between rounded-xl border border-emerald-400/25 bg-emerald-500/15 px-4 py-2.5 text-left text-sm font-medium text-emerald-100 transition-colors hover:bg-emerald-500/25"
         >
-          <span>Respawn Player</span>
-          <span className="text-xs text-emerald-300">Legion Square</span>
+          <span>Hospital recovery</span>
+          <span className="text-xs text-emerald-300">After 60s</span>
         </button>
 
         <button
@@ -133,3 +133,4 @@ export function CorePanel({
     </dialog>
   );
 }
+

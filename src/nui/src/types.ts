@@ -14,4 +14,9 @@ export interface HudState {
   serverId: number;
   health: number;
   armor: number;
+  hunger?: number;
+  thirst?: number;
+  talking?: boolean;
+  range?: number;
 }
+

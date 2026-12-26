@@ -111,21 +111,17 @@ if (Test-Path $srcCfg) {
             $cfgText = $cfgText.TrimEnd() + "`r`nsv_devMode true`r`n"
         }
 
-        if ($cfgText -notmatch '(?m)^\s*ensure\s+_dev_reloader\b') {
-            $reloaderBlock = "add_ace resource._dev_reloader command.refresh allow`r`nadd_ace resource._dev_reloader command.restart allow`r`nadd_ace resource._dev_reloader command.ensure allow`r`nensure _dev_reloader"
-            if ($cfgText -match '(?m)^\s*ensure\s+chat\b.*$') {
-                $cfgText = [regex]::Replace(
-                    $cfgText,
-                    '(?m)^(\s*ensure\s+chat\b.*)$',
-                    { param($m) $m.Groups[1].Value.TrimEnd("`r") + "`r`n" + $reloaderBlock }
-                )
-            }
-            else {
-                $cfgText = $cfgText.TrimEnd() + "`r`n" + $reloaderBlock + "`r`n"
-            }
-        }
+        $cfgText = "set rp_dev_reload 1`r`nadd_ace resource.core command.restart allow`r`n" + $cfgText
     }
 
+    $dbFile = Join-Path $secretsDir 'rp_db.enc'
+    if (Test-Path $dbFile) {
+        $secure = ConvertTo-SecureString (Get-Content $dbFile -Raw).Trim()
+        $connection = [Net.NetworkCredential]::new('', $secure).Password
+        if ([string]::IsNullOrWhiteSpace($connection)) { throw 'Empty database configuration' }
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($connection))
+        $cfgText = "set rp_db_b64 `"$encoded`"`r`n" + $cfgText
+    }
     [System.IO.File]::WriteAllText($targetCfg, $cfgText, $utf8NoBom)
 
     if ($injected) {
@@ -136,27 +132,8 @@ if (Test-Path $srcCfg) {
     }
 }
 
-# 5. In DevMode, sync _dev_reloader and update reload.stamp last so the running server reloads cleanly
 if ($DevMode) {
-    $reloaderSrc = Join-Path $srcRoot 'scripts\dev-reloader'
-    $reloaderDst = Join-Path $targetRoot 'resources\_dev_reloader'
-    if (Test-Path $reloaderSrc) {
-        if (-not (Test-Path $reloaderDst)) {
-            New-Item -ItemType Directory -Force -Path $reloaderDst | Out-Null
-        }
-        Copy-Item -Path (Join-Path $reloaderSrc 'fxmanifest.lua') -Destination (Join-Path $reloaderDst 'fxmanifest.lua') -Force
-        Copy-Item -Path (Join-Path $reloaderSrc 'sv_reloader.lua') -Destination (Join-Path $reloaderDst 'sv_reloader.lua') -Force
-
-        $srcResources = Join-Path $srcRoot 'resources'
-        $resourceNames = @()
-        if (Test-Path $srcResources) {
-            $resourceNames = Get-ChildItem -Path $srcResources -Filter 'fxmanifest.lua' -Recurse -File |
-                ForEach-Object { Split-Path $_.DirectoryName -Leaf } |
-                Select-Object -Unique
-        }
-
-        $stampValue = "$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())|$($resourceNames -join ',')"
-        [System.IO.File]::WriteAllText((Join-Path $reloaderDst 'reload.stamp'), $stampValue, $utf8NoBom)
-        Write-Host "[dev_reloader] Updated reload signal for resources: $($resourceNames -join ', ')"
-    }
+    $stamp = Join-Path $targetRoot 'resources\core\reload.stamp'
+    [IO.File]::WriteAllText($stamp, [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString(), $utf8NoBom)
 }
+
