@@ -16,6 +16,7 @@ public sealed partial class ClientMain
         if (_worldReady) return;
         _worldReady = true;
         _ = InitMinimapAsync();
+        _ = NearbyLoopAsync();
         Native.NetworkSetVoiceActive(true);
         Native.MumbleSetTalkerProximity(_range);
         Native.RegisterKeyMapping("belt", "Toggle seatbelt", "keyboard", "B");
@@ -96,19 +97,36 @@ public sealed partial class ClientMain
         SendNui("world:prompt", new { label = _near?.Label, duration });
     }
 
-    [OnTick]
-    private void Nearby()
+    private async Task NearbyLoopAsync()
     {
-        if (!_worldReady) return;
-        var place = Available() ? Place.Closest(Native.GetEntityCoords(Native.PlayerPedId(), false)) : null;
-        if (_working && (place != _near || Native.IsControlJustPressed(0, 177) || Native.GetGameTimer() > _expires))
+        long nextCheck = 0;
+        while (_worldReady)
         {
-            API.EmitServer("rp:cancel");
-            _working = false;
+            var now = Environment.TickCount64;
+            if (!_working || now >= nextCheck)
+            {
+                nextCheck = now + 200;
+                var place = Available() ? Place.Closest(Native.GetEntityCoords(Native.PlayerPedId(), false)) : null;
+                if (_working && (place != _near || Native.GetGameTimer() > _expires))
+                {
+                    API.EmitServer("rp:cancel");
+                    _working = false;
+                }
+                if (place != _near)
+                {
+                    _near = place;
+                    SendNui("world:prompt", new { label = place?.Label, duration = 0 });
+                }
+            }
+            if (_working && Native.IsControlJustPressed(0, 177))
+            {
+                API.EmitServer("rp:cancel");
+                _working = false;
+                _near = null;
+                SendNui("world:prompt", new { label = (string?)null, duration = 0 });
+            }
+            await API.Delay(_working ? 0 : 200);
         }
-        else if (place == _near) return;
-        _near = place;
-        SendNui("world:prompt", new { label = place?.Label, duration = 0 });
     }
 }
 

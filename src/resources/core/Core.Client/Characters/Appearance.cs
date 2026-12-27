@@ -10,7 +10,7 @@ public sealed partial class ClientMain
     private int[] _look = [];
     private int[]? _draft;
     private int _row;
-    private bool _firstLook, _saving;
+    private bool _firstLook, _saving, _editorLoop;
     private int _sentAt;
     private static readonly int[] Components = [2,11,3,8,4,6];
     private static readonly int[] Indices = [4,9,10,11,12,13];
@@ -45,6 +45,7 @@ public sealed partial class ClientMain
         _draft = (int[])_look.Clone();
         _row = 0;
         Native.FreezeEntityPosition(Native.PlayerPedId(),true);
+        _ = EditorLoopAsync();
     }
 
     private void CloseLook(bool save)
@@ -76,8 +77,22 @@ public sealed partial class ClientMain
         Native.EndTextCommandDisplayText(.064f,y,0);
     }
 
-    [OnTick]
-    private void Editor()
+    private async Task EditorLoopAsync()
+    {
+        if (_editorLoop) return;
+        _editorLoop = true;
+        try
+        {
+            while (_draft != null)
+            {
+                EditorFrame();
+                await API.Delay(0);
+            }
+        }
+        finally { _editorLoop = false; }
+    }
+
+    private void EditorFrame()
     {
         if (_draft == null) return;
         Native.DisableAllControlActions(0);

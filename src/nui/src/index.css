@@ -36,6 +36,35 @@
   --color-rose-500: #f43f5e;
 }
 
+@layer base {
+  *,
+  *::before,
+  *::after {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  ::selection {
+    background: transparent;
+    color: inherit;
+  }
+
+  input::selection,
+  textarea::selection {
+    background: #ff997e47;
+    color: inherit;
+  }
+}
+
 html,
 body,
 #root {

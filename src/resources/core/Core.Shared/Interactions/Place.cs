@@ -25,8 +25,21 @@ public sealed record Place(string Id, string Label, Vector3 Point, int Duration,
     ];
 
     public bool Near(Vector3 position) => Vector3.DistanceSquared(position, Point) <= 7.84f;
-    public static Place? Closest(Vector3 position) => All.Where(p => p.Near(position))
-        .MinBy(p => Vector3.DistanceSquared(position, p.Point));
+    public static Place? Closest(Vector3 position)
+    {
+        Place? best = null;
+        var bestDist = float.MaxValue;
+        foreach (var p in All)
+        {
+            var dist = Vector3.DistanceSquared(position, p.Point);
+            if (dist <= 7.84f && dist < bestDist)
+            {
+                bestDist = dist;
+                best = p;
+            }
+        }
+        return best;
+    }
 }
 
 public sealed class TimedAction

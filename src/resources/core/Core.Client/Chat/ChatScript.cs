@@ -9,7 +9,6 @@ namespace Core.Client.Chat;
 
 public sealed class ChatScript : IScript
 {
-    private const int ControlChat = 245; // INPUT_MP_TEXT_CHAT_ALL (T)
     private const string HideStateKvpKey = "core_chat_hide_state";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -38,9 +37,28 @@ public sealed class ChatScript : IScript
             _hideState = (ChatHideState)parsed;
         }
 
+        Native.RegisterKeyMapping("openchat", "Open chat", "keyboard", "T");
         Native.RegisterKeyMapping("toggleChat", "Toggle chat visibility", "keyboard", "l");
         _ = InitializeSuggestionsAsync();
         _ = ChatLoopAsync();
+    }
+
+    [OnCommand("openchat")]
+    private void OnOpenChatCommand()
+    {
+        if (_chatInputActive || Native.IsScreenFadedOut() || Native.IsPauseMenuActive() || Native.IsNuiFocused())
+        {
+            return;
+        }
+
+        _chatInputActive = true;
+        if (!_chatLoaded)
+        {
+            _chatLoaded = true;
+            PushAllSuggestions();
+        }
+        Native.SetNuiFocus(true, false);
+        SendNui(ChatEvents.NuiMessageOpen, new { open = true });
     }
 
     private async Task InitializeSuggestionsAsync()
@@ -239,7 +257,7 @@ public sealed class ChatScript : IScript
 
         while (true)
         {
-            await API.Delay(0);
+            await API.Delay(250);
 
             var suppressed = Native.IsScreenFadedOut() || Native.IsPauseMenuActive();
             if (suppressed != lastSuppressed)
@@ -249,18 +267,6 @@ public sealed class ChatScript : IScript
                 {
                     SyncVisibility(suppressed);
                 }
-            }
-
-            if (!_chatInputActive && !suppressed && !Native.IsNuiFocused() && Native.IsControlJustPressed(0, ControlChat))
-            {
-                _chatInputActive = true;
-                if (!_chatLoaded)
-                {
-                    _chatLoaded = true;
-                    PushAllSuggestions();
-                }
-                Native.SetNuiFocus(true, false);
-                SendNui(ChatEvents.NuiMessageOpen, new { open = true });
             }
         }
     }
@@ -297,6 +303,7 @@ public sealed class ChatScript : IScript
             foreach (var name in commandNames)
             {
                 if (!string.Equals(name, "toggleChat", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(name, "openchat", StringComparison.OrdinalIgnoreCase) &&
                     Native.IsAceAllowed($"command.{name}"))
                 {
                     suggestions.Add(new ChatSuggestionDto("/" + name, string.Empty));

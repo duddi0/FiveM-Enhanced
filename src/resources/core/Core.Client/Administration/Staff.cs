@@ -7,7 +7,7 @@ namespace Core.Client;
 
 public sealed partial class ClientMain
 {
-    private bool _fly, _frozen;
+    private bool _fly, _frozen, _flyLoop, _watchLoop;
     private int _watch;
 
     [OnNetEvent("core:staff")]
@@ -63,6 +63,7 @@ public sealed partial class ClientMain
                 }
                 Native.NetworkSetInSpectatorMode(true,Native.GetPlayerPed(index));
                 ShowToast("Spectate","Use /spectate to exit.");
+                _ = WatchLoopAsync();
                 break;
         }
     }
@@ -82,32 +83,59 @@ public sealed partial class ClientMain
         Native.SetEntityVisible(ped,!enabled,false);
         Native.FreezeEntityPosition(ped,enabled || _frozen || _draft!=null);
         Native.SetEntityInvincible(ped,enabled,false);
-        if(enabled) ShowToast("Noclip","WASD move, Q/E down/up, Shift fast. /noclip to exit.");
+        if(enabled)
+        {
+            ShowToast("Noclip","WASD move, Q/E down/up, Shift fast. /noclip to exit.");
+            _ = FlyLoopAsync();
+        }
     }
 
-    [OnTick]
-    private void Movement()
+    private async Task WatchLoopAsync()
     {
-        if (_watch!=0)
+        if (_watchLoop) return;
+        _watchLoop = true;
+        try
         {
-            var index=Native.GetPlayerFromServerId(_watch);
-            if(index<0 || !Native.NetworkIsPlayerActive(index)) StopWatching();
+            while (_watch != 0)
+            {
+                var index = Native.GetPlayerFromServerId(_watch);
+                if (index < 0 || !Native.NetworkIsPlayerActive(index)) StopWatching();
+                await API.Delay(250);
+            }
         }
-        if (!_fly || _frozen || _panelOpen || Native.IsNuiFocused()) return;
-        static int Key(int code) => Native.IsControlPressed(0,code) ? 1 : 0;
-        var ped=Native.PlayerPedId();
-        var yaw=Native.GetGameplayCamRot(2).Z*MathF.PI/180f;
-        var forward=new Vector3(-MathF.Sin(yaw),MathF.Cos(yaw),0);
-        var right=new Vector3(forward.Y,-forward.X,0);
-        var direction=forward*(Key(32)-Key(33))+right*(Key(35)-Key(34))+Vector3.UnitZ*(Key(38)-Key(44));
-        var pos=Native.GetEntityCoords(ped,false)+direction*Math.Min(.05f,Native.GetFrameTime())*(Key(21)>0?30:6);
-        Native.SetEntityCoordsNoOffset(ped,pos.X,pos.Y,pos.Z,false,false,false);
+        finally { _watchLoop = false; }
+    }
+
+    private async Task FlyLoopAsync()
+    {
+        if (_flyLoop) return;
+        _flyLoop = true;
+        try
+        {
+            while (_fly)
+            {
+                if (!_frozen && !_panelOpen && !Native.IsNuiFocused())
+                {
+                    static int Key(int code) => Native.IsControlPressed(0, code) ? 1 : 0;
+                    var ped = Native.PlayerPedId();
+                    var yaw = Native.GetGameplayCamRot(2).Z * MathF.PI / 180f;
+                    var forward = new Vector3(-MathF.Sin(yaw), MathF.Cos(yaw), 0);
+                    var right = new Vector3(forward.Y, -forward.X, 0);
+                    var direction = forward * (Key(32) - Key(33)) + right * (Key(35) - Key(34)) + Vector3.UnitZ * (Key(38) - Key(44));
+                    var pos = Native.GetEntityCoords(ped, false) + direction * Math.Min(.05f, Native.GetFrameTime()) * (Key(21) > 0 ? 30 : 6);
+                    Native.SetEntityCoordsNoOffset(ped, pos.X, pos.Y, pos.Z, false, false, false);
+                }
+                await API.Delay(0);
+            }
+        }
+        finally { _flyLoop = false; }
     }
 
     [OnEvent("onClientResourceStop")]
     private void Cleanup(string name)
     {
         if(name!=Native.GetCurrentResourceName()) return;
+        _worldReady = false;
         Native.SetNuiFocus(false,false);
         Native.MumbleSetVoiceTarget(0);
         Native.MumbleClearVoiceTarget(2);
